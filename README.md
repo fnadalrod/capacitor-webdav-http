@@ -1,11 +1,12 @@
 # capacitor-webdav-http
 
-HTTP with any method and binary bodies for Capacitor on Android, built on OkHttp.
+HTTP with any method and binary bodies for Capacitor on Android (OkHttp) and iOS (URLSession).
 
 Capacitor's own HTTP (`CapacitorHttp`) goes through `HttpURLConnection`, whose fixed method list
 rejects `PROPFIND`, `MKCOL`, `MOVE` and the rest of WebDAV with a `ProtocolException`. This plugin
 sends any RFC 9110 method token, so a Capacitor app can talk WebDAV (Nextcloud, ownCloud, a NAS)
-without going through the WebView and its CORS rules.
+without going through the WebView and its CORS rules. Both native sides keep the same contract, so
+the JavaScript caller needs no platform branch.
 
 ## Platform support
 
@@ -13,16 +14,18 @@ without going through the WebView and its CORS rules.
 |---|---|
 | Android | Supported, on OkHttp 4. No cookies, no cache: every exchange stands alone, and authentication is whatever headers you send |
 | Web | Falls back to `fetch` with the same contract. Still subject to CORS: the server has to allow your origin |
-| iOS (iPhone and iPad) | **Not supported.** There is no iOS implementation: calling the plugin there rejects with "not implemented". Check `Capacitor.getPlatform()` before using it |
+| iOS (iPhone and iPad) | Supported from iOS 15, on `URLSession`. Same contract and error codes as Android: no cookies, no cache, no stored credentials |
 
 ## Install
 
 ```bash
 npm install capacitor-webdav-http
-npx cap sync android
+npx cap sync
 ```
 
-If your `capacitor.config.ts` lists `android.includePlugins`, add `capacitor-webdav-http` to it.
+If your `capacitor.config.ts` lists `android.includePlugins` or `ios.includePlugins`, add
+`capacitor-webdav-http` to it. On iOS the plugin works with Swift Package Manager (the default for
+new Capacitor 8 projects) and with CocoaPods.
 
 ## Use
 
@@ -78,7 +81,8 @@ Cancels the in-flight request with that id; it rejects with `CANCELLED`.
 ### Error codes
 
 A rejected `request` carries `code`: `INVALID_REQUEST`, `CANCELLED`, `TIMEOUT`,
-`CLEARTEXT_NOT_PERMITTED` (plain `http://` blocked by the app's network security policy), `TLS`,
+`CLEARTEXT_NOT_PERMITTED` (plain `http://` blocked by the app's network security policy on Android or
+by App Transport Security on iOS), `TLS`,
 `TOO_LARGE` or `NETWORK`.
 
 ## Limits
@@ -87,7 +91,14 @@ A rejected `request` carries `code`: `INVALID_REQUEST`, `CANCELLED`, `TIMEOUT`,
   not for gigabyte files.
 - No upload or download progress.
 - Certificates are validated against the system trust store. Android apps do not trust user-installed
-  CAs by default, so a self-signed server needs a `network_security_config` in your app.
+  CAs by default, so a self-signed server needs a `network_security_config` in your app. On iOS a
+  self-signed server works only once its CA is installed and trusted in Settings.
+- iOS blocks plain `http://` to a host name (`CLEARTEXT_NOT_PERMITTED`) unless your `Info.plist`
+  relaxes App Transport Security. Bare IP addresses (`http://192.168.1.20`) are outside ATS and go
+  through.
+- iOS asks the user for local network access the first time the app reaches a LAN address (a NAS at
+  `192.168.x.x`); until it is granted the request fails with `NETWORK`. Add
+  `NSLocalNetworkUsageDescription` to your `Info.plist` so the prompt says why.
 
 ## Development
 
@@ -97,6 +108,15 @@ npm test   # builds and runs the web-side tests with node --test
 ```
 
 The Android side compiles as part of the host app (`npx cap sync android` and a Gradle build).
+
+The iOS side has its own XCTest suite, run on a simulator:
+
+```bash
+npm run test:ios
+# also against a real WebDAV server:
+TEST_RUNNER_WEBDAV_TEST_URL=http://localhost:9600/remote.php/dav/files/admin \
+TEST_RUNNER_WEBDAV_TEST_AUTH=admin:password npm run test:ios
+```
 
 ## License
 

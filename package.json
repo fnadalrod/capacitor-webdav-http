@@ -1,7 +1,7 @@
 {
   "name": "capacitor-webdav-http",
   "version": "0.1.0",
-  "description": "HTTP with any method (PROPFIND, MKCOL, MOVE...) and binary bodies for Capacitor on Android, on OkHttp.",
+  "description": "HTTP with any method (PROPFIND, MKCOL, MOVE...) and binary bodies for Capacitor on Android (OkHttp) and iOS (URLSession).",
   "main": "dist/esm/index.js",
   "module": "dist/esm/index.js",
   "types": "dist/esm/index.d.ts",
@@ -9,7 +9,11 @@
   "files": [
     "dist/",
     "android/src/main/",
-    "android/build.gradle"
+    "android/build.gradle",
+    "ios/Sources",
+    "ios/Tests",
+    "Package.swift",
+    "CapacitorWebdavHttp.podspec"
   ],
   "author": "Francisco Nadal",
   "license": "MIT",
@@ -25,11 +29,15 @@
     "webdav",
     "propfind",
     "okhttp",
-    "android"
+    "android",
+    "ios",
+    "urlsession"
   ],
   "scripts": {
     "build": "rimraf ./dist && tsc",
     "test": "npm run build && node --test test/*.test.js",
+    "test:ios": "scripts/test-ios.sh",
+    "verify": "npm test && npm run test:ios",
     "prepare": "npm run build",
     "prepublishOnly": "npm test"
   },
@@ -44,6 +52,9 @@
   "capacitor": {
     "android": {
       "src": "android"
+    },
+    "ios": {
+      "src": "ios"
     }
   },
   "publishConfig": {
